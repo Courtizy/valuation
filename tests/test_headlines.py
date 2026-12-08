@@ -21,8 +21,9 @@ def test_valuation_headlines_state_the_answer(demo):
     h = c["headlines"]
     assert set(h) >= {"answer", "field", "spread", "sensitivity", "comps", "dcf"}
     assert h["answer"].startswith("DEMO is worth about $")
-    assert f"${c['blend']['p50']:,.2f}" in h["answer"]
-    assert f"${c['price']:,.2f} share price" in h["answer"]
+    assert f"${c['blend']['p50']:,.0f} a share" in h["answer"]      # model values in whole dollars
+    assert f"${c['blend']['p50']:,.2f}" not in h["answer"]
+    assert f"${c['price']:,.2f} share price" in h["answer"]          # quoted prices keep cents
 
 
 def test_deal_headlines_follow_the_bid(demo):
@@ -52,3 +53,9 @@ def test_flat_and_shrinking_revenue_wording():
     ann = lambda r0, r1: {"views": {"annual": [{"label": "FY2024", "values": {"revenue": r0}}, {"label": "FY2025", "values": {"revenue": r1}}]}}
     assert company_headlines(ann(100e6, 100.2e6))["revenue"] == "Revenue held flat from FY2024 to FY2025, to $100M."
     assert "shrank 10.0% a year" in company_headlines(ann(100e6, 90e6))["revenue"]
+
+
+def test_model_values_round_to_whole_dollars_and_small_ones_keep_cents():
+    from valuation.L2_models.reconcile.headlines import usd, val
+    assert val(227.16) == "$227" and val(1234.5) == "$1,234" and val(8.456) == "$8.46"
+    assert usd(349.08) == "$349.08"

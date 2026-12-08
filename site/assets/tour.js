@@ -19,8 +19,8 @@ const company = async (t) => {
 const view = (v) => document.querySelector(`#view-seg [data-view="${v}"]`)?.click();
 
 const STEPS = [
-  { at: ".ov-card", title: "The Answer First", go: async () => { await company("DEMO"); tab("overview"); },
-    text: "Overview leads with the headline: the middle 90% of simulated values per share, the median and how much of the value sits in the terminal year. Results and Method hold the detail." },
+  { at: ".lp-hero", title: "The Answer First", go: async () => { await company("DEMO"); tab("overview"); },
+    text: "Overview shows the question and the Results screen, then what the dated studies found and each part of the app. Results and Method hold the detail." },
   { at: "#company", title: "Pick a Company", go: async () => { tab("company"); await company("DEMO"); view("annual"); },
     text: "Three featured companies show contrasting cases: <b>DEMO</b> (mature manufacturer), <b>DEMOG</b> (high-growth software) and <b>DEMOU</b> (leveraged utility). <b>ZZA–ZZF</b> are DEMO's comps peers. All synthetic, all run through the real pipeline." },
   { at: "#tiles", title: "Key Figures", text: "Latest twelve months from the filings, plus projected revenue growth over 5 and 10 years from the DCF case." },

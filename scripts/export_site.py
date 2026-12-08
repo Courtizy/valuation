@@ -4,7 +4,8 @@
 
   1. brand/ (css, js, icons) -> site/brand/
   2. the pre-loaded demo: synthetic companies through the real pipeline -> site/demo/data/
-  3. CHANGELOG.md -> site/data/changelog.json (the Method page's changelog)
+  3. CHANGELOG.md -> site/data/changelog.json (the Method page's changelog); the studies' headline
+     figures -> site/data/studies.json (the Overview's What it found)
   4. site/data index refreshed (publish over what's there; demo data never stays in it)
   5. site/py/valuation.zip: the engine and configs/public, for the in-browser Run (Pyodide)
 
@@ -59,12 +60,37 @@ def web_package(out: Path = SITE / "py" / "valuation.zip") -> Path:
     return out
 
 
+def studies() -> dict:
+    """The dated studies' headline figures for the Overview, read from each study's results.json (written by its case.py)."""
+    out = {}
+    sysco = ROOT / "studies" / "sysco-fy2026" / "results.json"
+    if sysco.exists():
+        r = json.loads(sysco.read_text())
+        a, b = r["cases"]["A_hold_ratio"], r["cases"]["B_repeat_fy2025"]
+        out["sysco-fy2026"] = {
+            "company": "Sysco", "ticker": "SYY", "cutoff": r["cutoff"], "path": "studies/sysco-fy2026/",
+            "cfo": {"a": a["fy2026"]["cfo"], "b": b["fy2026"]["cfo"], "actual": r["actual_fy2026"]["cfo"]},
+            "cfo_error_pct": {k: v["cfo_error_pct"] for k, v in r["score"].items()},
+            "per_share": {"a": a["value"]["food_wholesalers"]["per_share"], "a_grocery": a["value"]["retail_grocery_engine"]["per_share"]},
+        }
+    apple = ROOT / "studies" / "apple-fy2027" / "results.json"
+    if apple.exists():
+        r = json.loads(apple.read_text())
+        out["apple-fy2027"] = {
+            "company": "Apple", "ticker": "AAPL", "base_year_end": r["base_year_end"], "path": "studies/apple-fy2027/",
+            "growth_year1": r["path_growth"][0], "line_cagr_5y": r["line_cagr_5y"],
+            "similar_companies_median": r["similar_companies_median"],
+        }
+    return out
+
+
 def main() -> int:
     copy_brand()
     print("brand -> site/brand")
     print("demo ->", write_demo(SITE / "demo").relative_to(ROOT))
     (SITE / "data").mkdir(parents=True, exist_ok=True)
     (SITE / "data" / "changelog.json").write_text(json.dumps({"releases": changelog()}, indent=1))
+    (SITE / "data" / "studies.json").write_text(json.dumps(studies(), indent=1))
     # refresh index.json / companies.json over the published data; the index's market_data flag must match
     # the Refresh's (repo variable SITE_MARKET_DATA), or the site labels published prices as unpublished
     publish(ROOT / "data-not-in-repo", SITE, os.environ.get("SITE_MARKET_DATA") or "showcase")

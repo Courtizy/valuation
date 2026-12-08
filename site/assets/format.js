@@ -1,7 +1,8 @@
 // Presentation standard: every label, period and number on the site goes through here.
 //   Titles, headers, line items, buttons: Title Case (small words lower case).
 //   Periods: 2025 (reported fiscal year) · Q3 2026 (fiscal quarter) · LTM Jun 2026 · 2027E (estimate).
-//   Numbers: $ millions with one decimal in tables; $5.76B in tiles; percentages one
+//   Numbers: model values per share in whole dollars ($227), quoted prices in cents ($349.08);
+//   upside and gaps in whole percent; $ millions with one decimal in tables; $5.76B in tiles; percentages one
 //   decimal; valuation multiples one decimal ("11.1x"); turnover two ("1.58x").
 //   "–" = no data; "NM" = not meaningful (a multiple on a loss or negative base).
 import { state } from "./state.js";
@@ -41,7 +42,14 @@ export const sentence = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "")
 export const times = (v) => (fin(v) ? minus(`${v.toFixed(2)}x`) : NA);
 export const days = (v) => (fin(v) ? `${v.toFixed(1)} Days` : NA);
 export const num = (v) => (fin(v) ? minus(v.toFixed(2)) : NA);
-export const price = (v, axis = false) => (fin(v) ? `$${v.toFixed(axis ? 0 : 2)}` : NA);
+/** A per-share value from the model: whole dollars from $10 up (the model can't support cents), cents below. */
+export const price = (v, axis = false) => {
+  if (!fin(v)) return NA;
+  const a = Math.abs(v), d = axis || a >= 10 ? 0 : 2;
+  return `${v < 0 ? "−" : ""}$${a.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })}`;
+};
+/** A quoted market price: cents, as the exchange reports it. */
+export const quote = (v) => (fin(v) ? `${v < 0 ? "−" : ""}$${Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : NA);
 
 // ---- periods
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
