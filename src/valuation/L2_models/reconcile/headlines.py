@@ -19,7 +19,13 @@ def _ok(*xs) -> bool:
 
 
 def usd(v: float) -> str:
+    """A quoted price or a deal term: cents, as reported."""
     return f"${v:,.2f}"
+
+
+def val(v: float) -> str:
+    """A value per share from the model: whole dollars from $10 up, since the model can't support cents."""
+    return f"${v:,.0f}" if abs(v) >= 10 else f"${v:,.2f}"
 
 
 def pct(v: float, digits: int = 1) -> str:
@@ -44,9 +50,9 @@ def valuation_headlines(c: dict, by_model: dict, ticker: str = "") -> dict:
     out = dict.fromkeys(("answer", "field", "spread", "sensitivity", "comps", "dcf"))
     blend, px = c.get("blend") or {}, c.get("price")
     if _ok(blend.get("p50"), blend.get("p10"), blend.get("p90")):
-        rng = f"range {usd(blend['p10'])}–{usd(blend['p90'])}"
-        out["answer"] = (f"{name} is worth about {usd(blend['p50'])} a share ({rng}), {_vs_price(blend['p50'], px)}."
-                         if _ok(px) else f"{name} is worth about {usd(blend['p50'])} a share ({rng}).")
+        rng = f"range {val(blend['p10'])}–{val(blend['p90'])}"
+        out["answer"] = (f"{name} is worth about {val(blend['p50'])} a share ({rng}), {_vs_price(blend['p50'], px)}."
+                         if _ok(px) else f"{name} is worth about {val(blend['p50'])} a share ({rng}).")
 
     methods = [m for m in (c.get("plan") or {}).get("methods", [])
                if m.get("weight", 0) > 0 and (m.get("value_per_share") or {}).get("p50") is not None]
@@ -57,13 +63,13 @@ def valuation_headlines(c: dict, by_model: dict, ticker: str = "") -> dict:
         short = {"dcf": "the DCF", "comps": "sector comps", "comps_closest": "closest-match comps"}
         nm = lambda m: short.get(m["model"]) or str(m.get("name") or m["model"]).lower()  # noqa: E731
         if b / a - 1 < 0.10:
-            out["field"] = f"The weighted methods agree within {usd(b - a)} a share: {nm(lo)} at {usd(a)}, {nm(hi)} at {usd(b)}."
+            out["field"] = f"The weighted methods agree within {val(b - a)} a share: {nm(lo)} at {val(a)}, {nm(hi)} at {val(b)}."
         else:
-            out["field"] = (f"The methods are {pct(b / a - 1, 0)} apart: {nm(lo)} gives {usd(a)}, {nm(hi)} {usd(b)}, "
+            out["field"] = (f"The methods are {pct(b / a - 1, 0)} apart: {nm(lo)} gives {val(a)}, {nm(hi)} {val(b)}, "
                             f"so the weights decide the answer.")
     elif len(methods) == 1:
         v = methods[0]["value_per_share"]
-        out["field"] = f"One weighted method so far: {usd(v['p10'])}–{usd(v['p90'])} a share."
+        out["field"] = f"One weighted method so far: {val(v['p10'])}–{val(v['p90'])} a share."
 
     d = _details(by_model, "dcf")
     ps = (d.get("simulation") or {}).get("per_share") or {}
@@ -82,7 +88,7 @@ def valuation_headlines(c: dict, by_model: dict, ticker: str = "") -> dict:
                 tail = f"; more than {pct(1 - qs[0][0], 0)} of runs are above the {usd(px)} price"
             else:
                 tail = f"; about {pct(1 - below, 0)} of runs are above the {usd(px)} price"
-        out["spread"] = f"80% of {runs:,} simulated runs land between {usd(ps['p10'])} and {usd(ps['p90'])}{tail}."
+        out["spread"] = f"80% of {runs:,} simulated runs land between {val(ps['p10'])} and {val(ps['p90'])}{tail}."
 
     s = d.get("sensitivity") or {}
     vals, w = s.get("values"), s.get("wacc")
@@ -93,11 +99,11 @@ def valuation_headlines(c: dict, by_model: dict, ticker: str = "") -> dict:
         if steps and flat:
             dw = abs(w[1] - w[0])
             out["sensitivity"] = (f"Each {dw * 100:.1f}-point change in the discount rate moves value about "
-                                  f"{usd(sum(steps) / len(steps))} a share; the grid spans {usd(min(flat))}–{usd(max(flat))}.")
+                                  f"{val(sum(steps) / len(steps))} a share; the grid spans {val(min(flat))}–{val(max(flat))}.")
 
     tv, base = d.get("terminal_value_share"), (d.get("bridge") or {}).get("value_per_share")
     if _ok(tv, base):
-        out["dcf"] = f"The DCF's {usd(base)} a share rests {pct(tv, 0)} on the terminal value."
+        out["dcf"] = f"The DCF's {val(base)} a share rests {pct(tv, 0)} on the terminal value."
 
     cd = _details(by_model, "comps")
     mult = cd.get("multiples") or {}
@@ -107,16 +113,16 @@ def valuation_headlines(c: dict, by_model: dict, ticker: str = "") -> dict:
             v = (by_model.get("comps") or {}).get("value_per_share") or {}
             hi_k = max(exp, key=exp.get)
             label = (mult[hi_k].get("label") or hi_k).replace(" ", "")
-            core = f"Peers' multiples imply {usd(v['p50'])} a share" if _ok(v.get("p50")) else "Peers' multiples"
-            rng = f" (range {usd(v['p10'])}–{usd(v['p90'])})" if _ok(v.get("p10"), v.get("p90")) else ""
-            out["comps"] = f"{core}{rng}; {label} gives the highest median at {usd(exp[hi_k])}."
+            core = f"Peers' multiples imply {val(v['p50'])} a share" if _ok(v.get("p50")) else "Peers' multiples"
+            rng = f" (range {val(v['p10'])}–{val(v['p90'])})" if _ok(v.get("p10"), v.get("p90")) else ""
+            out["comps"] = f"{core}{rng}; {label} gives the highest median at {val(exp[hi_k])}."
             cb = (cd.get("closest") or {}).get("blend") or {}
             if _ok(v.get("p50"), cb.get("expected")):
                 n = sum(1 for r in cd["closest"].get("peers") or [] if not r.get("excluded"))
                 gap = cb["expected"] / v["p50"] - 1
                 where = "about the same" if abs(gap) < 0.02 else f"{pct(abs(gap), 0)} {'more' if gap > 0 else 'less'}"
-                out["comps"] = (f"Sector peers imply {usd(v['p50'])} a share{rng}; the {n} peers closest on fundamentals "
-                                f"give {usd(cb['expected'])}, {where}.")
+                out["comps"] = (f"Sector peers imply {val(v['p50'])} a share{rng}; the {n} peers closest on fundamentals "
+                                f"give {val(cb['expected'])}, {where}.")
     return out
 
 

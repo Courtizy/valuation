@@ -201,10 +201,10 @@ export function route(name) {
   for (const t of document.querySelectorAll(".tab")) {
     const on = t.dataset.tab === page;
     t.setAttribute("aria-selected", on);
+    if (on) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current");
     t.tabIndex = on ? 0 : -1;
   }
   for (const id of ["overview", "results", "method", "run"]) $(`panel-${id}`).hidden = id !== page;
-  $("run-link").classList.toggle("active", page === "run");
   if (page === "results") {
     store.set("rv", name);
     $("panel-valuation").hidden = name !== "valuation";
@@ -240,18 +240,17 @@ export function setupTabs() {
 }
 
 function setupTheme() {
-  const btn = $("theme");
+  const box = $("theme");
   const apply = (t) => {
     if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
     else delete document.documentElement.dataset.theme;
-    const name = t ? t[0].toUpperCase() + t.slice(1) : "Auto";
-    btn.textContent = name;
-    btn.setAttribute("aria-label", `Theme: ${name.toLowerCase()}. Switch theme`);
+    for (const b of box.querySelectorAll("[data-theme-choice]")) b.setAttribute("aria-pressed", b.dataset.themeChoice === (t || "auto"));
   };
   apply(store.get("theme"));
-  btn.onclick = () => {
-    const order = [null, "light", "dark"];
-    const next = order[(order.indexOf(store.get("theme")) + 1) % 3];
+  box.onclick = (e) => {
+    const b = e.target.closest("[data-theme-choice]");
+    if (!b) return;
+    const next = b.dataset.themeChoice === "auto" ? null : b.dataset.themeChoice;
     store.set("theme", next);
     apply(next);
     if (state.detail) { renderCompany(); renderValuation(); renderOverview(); }

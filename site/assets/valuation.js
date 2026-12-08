@@ -2,7 +2,7 @@ import { $M } from "./company.js";
 import { tabSet, wireTabs } from "./tabs.js";
 import { histogramChart } from "./charts.js";
 import { simulationSummary } from "./pages.js";
-import { discountingNote, esc, estLabel, fin, label, millions, money, mult, NA, NM, num, pct, periodLabel, price, sentence, sourceLine, times, titleCase, unit, unitShort } from "./format.js";
+import { discountingNote, esc, estLabel, fin, label, millions, money, mult, NA, NM, num, pct, periodLabel, price, quote, sentence, sourceLine, times, titleCase, unit, unitShort } from "./format.js";
 import { deviceAssumptions, saveAssumption } from "./device.js";
 import { setStatus } from "./status.js";
 import { runInBrowser } from "./run.js";
@@ -23,7 +23,7 @@ export const TRAIT_NAMES = { stage: "Stage", predictability: "Cash-Flow Predicta
 /** The engine's headline for a section, else its plain label. */
 export const headline = (k, label) => esc(state.comparison?.headlines?.[k] || label);
 export const methodName = (m) => (m.model === "dcf" ? MODEL_NAMES.dcf : titleCase(m.name));
-export function signed(v) { return fin(v) ? `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(1)}%` : NA; }
+export function signed(v) { return fin(v) ? `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(0)}%` : NA; }
 export function upClass(v, band = 0.005) { return !fin(v) || Math.abs(v) < band ? "" : v > 0 ? "up" : "down"; }
 
 export function renderValuation() {
@@ -45,22 +45,26 @@ export function renderValuation() {
   }
   state.scn = state.scn || "p50";
   // page one (the answer and the football field), what moves the value, then the methods and the appendix behind tabs
+  const sim = state.dcf?.details?.simulation;
   body.innerHTML = `<div class="card sheet" id="val-sheet">
-      <div class="eyebrow">Valuation · ${esc(state.company.ticker)} · $ per share</div>
+      <div class="sec-head"><span class="sec-label">1 · The answer</span>
+        <span class="sec-chips"><span class="chip">${esc(state.company.ticker)} · as of ${esc(state.run.as_of)}</span>${sim
+          ? `<span class="chip num">${sim.runs_used.toLocaleString()} runs · seed ${esc(String(sim.seed ?? state.dcf.details.seed ?? ""))}</span>` : ""}</span></div>
       <h2 class="action-title">${headline("answer", "Value vs. Price")}</h2>
       <div id="val-head"></div><div id="val-ff" class="sheet-block"></div></div>
+    <div class="sec-label sec-label--out">2 · How far it can move</div>
     <div class="grid-2 val-moves"><div id="val-spread"></div><div id="val-sens"></div></div>
     ${tabSet("val-methods", [
       { key: "dcf", label: "DCF", html: '<div id="val-dcf"></div>' },
       { key: "comps", label: "Public Comps", html: '<div id="val-comps"></div><div id="val-peers"></div>' },
       { key: "similar", label: "Similar Companies", html: '<div id="val-similar"></div>' },
-    ], { title: "Method Detail" })}
+    ], { title: "3 · How each method gets there" })}
     ${tabSet("val-appendix", [
       { key: "quote", label: "Market Snapshot", html: '<div id="val-quote"></div>' },
       { key: "profile", label: "Company Profile", html: '<div id="val-profile"></div>' },
       { key: "sim", label: "Simulation", html: '<div class="card"><div class="card-head"><h2>DCF Simulation</h2><span class="muted small">Value per share across the simulated runs</span></div><div id="val-kpis"></div></div>' },
       { key: "inputs", label: "Inputs Compared", html: '<div id="val-diffs"></div>' },
-    ], { title: "Appendix" })}`;
+    ], { title: "4 · Appendix" })}`;
   wireTabs(body);
   renderKpis();
   renderQuote($("val-quote"));
@@ -107,19 +111,19 @@ export function renderQuote(box) {
   const eps = v("eps_diluted") ?? ratio(v("net_income"), v("shares_fully_diluted_average")), dps = v("common_dividends_per_share") ?? (fin(v("common_dividends_paid")) && m.shares_outstanding ? v("common_dividends_paid") / m.shares_outstanding : null);
   const vol = (x) => (fin(x) ? (x >= 1e6 ? `${(x / 1e6).toFixed(2)}M` : x >= 1e3 ? `${(x / 1e3).toFixed(1)}K` : x.toFixed(0)) : NA);
   const rangeBar = (lo, hi, at) => (fin(lo) && fin(hi) && hi > lo && fin(at)
-    ? `<div class="qrange" title="${price(lo)} to ${price(hi)}"><span style="left:${Math.min(100, Math.max(0, ((at - lo) / (hi - lo)) * 100))}%"></span></div>` : "");
+    ? `<div class="qrange" title="${quote(lo)} to ${quote(hi)}"><span style="left:${Math.min(100, Math.max(0, ((at - lo) / (hi - lo)) * 100))}%"></span></div>` : "");
   const chg = q?.change_pct;
   const item = (label, value, extra = "") => `<div class="qitem"><div class="label">${label}</div><div class="num">${value}</div>${extra}</div>`;
   box.innerHTML = `<div class="card">
     <div class="card-head"><h2>Market Snapshot</h2><span class="muted small">${marketLine(m)}</span></div>
-    <div class="qhead"><span class="big num">${price(m.price)}</span>
-      ${fin(chg) ? `<span class="num ${chg >= 0 ? "pos" : "neg"}">${chg >= 0 ? "+" : "−"}${price(Math.abs(q.change))} (${chg >= 0 ? "+" : "−"}${pct(Math.abs(chg))})</span>` : ""}
+    <div class="qhead"><span class="big num">${quote(m.price)}</span>
+      ${fin(chg) ? `<span class="num ${chg >= 0 ? "pos" : "neg"}">${chg >= 0 ? "+" : "−"}${quote(Math.abs(q.change))} (${chg >= 0 ? "+" : "−"}${pct(Math.abs(chg))})</span>` : ""}
       <span class="muted small">Close ${esc(m.price_date || "")}</span></div>
     <div class="qgrid">
-      ${item("Previous Close", price(q?.prev_close))}
-      ${item("Open", price(q?.open))}
-      ${item("Day's Range", fin(q?.day_low) && fin(q?.day_high) ? `${price(q.day_low)} – ${price(q.day_high)}` : NA, rangeBar(q?.day_low, q?.day_high, m.price))}
-      ${item("52-Week Range", fin(q?.wk52_low) ? `${price(q.wk52_low)} – ${price(q.wk52_high)}` : NA, rangeBar(q?.wk52_low, q?.wk52_high, m.price))}
+      ${item("Previous Close", quote(q?.prev_close))}
+      ${item("Open", quote(q?.open))}
+      ${item("Day's Range", fin(q?.day_low) && fin(q?.day_high) ? `${quote(q.day_low)} – ${quote(q.day_high)}` : NA, rangeBar(q?.day_low, q?.day_high, m.price))}
+      ${item("52-Week Range", fin(q?.wk52_low) ? `${quote(q.wk52_low)} – ${quote(q.wk52_high)}` : NA, rangeBar(q?.wk52_low, q?.wk52_high, m.price))}
       ${item("Volume", vol(q?.volume))}
       ${item("Avg. Volume (3M)", vol(q?.avg_volume_3m))}
       ${item("Market Cap", money(mcap))}
@@ -127,12 +131,12 @@ export function renderQuote(box) {
       ${item("Net Debt", money(netDebt))}
       ${item("Shares Outstanding", fin(m.shares_outstanding) ? `${(m.shares_outstanding / 1e6).toLocaleString("en-US", { maximumFractionDigits: 1 })}M` : NA)}
       ${item("Beta", fin(m.beta?.value) ? num(m.beta.value) : NA)}
-      ${item("EPS (LTM, Diluted)", fin(eps) ? price(eps) : NA)}
+      ${item("EPS (LTM, Diluted)", fin(eps) ? quote(eps) : NA)}
       ${item("P/E (LTM)", mult(ratio(m.price, eps)))}
       ${item("EV / Sales (LTM)", mult(ratio(ev, v("revenue"))))}
       ${item("EV / EBITDA (LTM)", mult(ratio(ev, v("ebitda"))))}
       ${item("Price / Book", mult(ratio(mcap, v("all_equity_balance"))))}
-      ${item("Dividend (LTM) & Yield", fin(dps) && dps > 0 ? `${price(dps)} (${pct(dps / m.price)})` : "None")}
+      ${item("Dividend (LTM) & Yield", fin(dps) && dps > 0 ? `${quote(dps)} (${pct(dps / m.price)})` : "None")}
     </div>
     <p class="legend-note">Trading figures are for the close on the as-of date (${esc(SOURCE_NAMES[q?.source] || q?.source || m.source || "")}); size and multiples use the latest twelve months of filings. Enterprise value = market cap + debt − cash and short-term investments.</p>
   </div>`;
@@ -142,17 +146,17 @@ export function renderHeadline() {
   const c = state.comparison, k = state.scn, blend = c.blend;
   const primary = (c.plan?.methods || []).filter((m) => m.weight > 0);
   const up = c.upside?.[k];
-  const blendTile = `<div><div class="label">Blended Value · ${SCENARIOS[k]}</div><div class="big num">${blend ? price(blend[k]) : NA}</div>
-        <div class="muted small">${blend ? `Bear ${price(blend.p10)} – Bull ${price(blend.p90)}` : "No weighted method has run"}</div></div>`;
+  const blendTile = `<div class="hl-main"><div class="label">Value a share · ${SCENARIOS[k]} blend</div><div class="hl-value num">${blend ? price(blend[k]) : NA}</div>
+        <div class="muted small">${blend ? `Bear ${price(blend.p10)} to Bull ${price(blend.p90)}` : "No weighted method has run"}</div></div>`;
   // Public showcase without a price: two empty "–" tiles read as missing data, so show the value and say why there's no price.
   const tiles = showcase() && !fin(c.price)
     ? `${blendTile}
       <div><div class="label">Against the Market Price</div>
         <div class="muted small" style="margin-top:6px">${SHOWCASE_NOTE}, so this page shows no upside or downside. The Demo shows both with synthetic prices.</div></div>`
-    : `<div><div class="label">Share Price</div><div class="big num">${price(c.price)}</div>
+    : `${blendTile}
+      <div><div class="label">Share Price</div><div class="big num">${quote(c.price)}</div>
         <div class="muted small">${c.price_source === "market data" ? marketLine(state.detail.market)
           : c.price_source ? `From ${esc(c.price_source.replace(/\bdcf\b/i, "DCF"))}` : showcase() ? SHOWCASE_NOTE : "No price yet: run the pipeline for market data"}</div></div>
-      ${blendTile}
       <div><div class="label">Upside / Downside</div><div class="big num ${upClass(up, 0.05)}">${signed(up)}</div>
         <div class="muted small">${!fin(up) ? (showcase() ? "Needs a market price" : "") : Math.abs(up) < 0.05 ? "Within 5% of price: fairly valued" : up > 0 ? "Undervalued on this blend" : "Overvalued on this blend"}</div></div>`;
   $("val-head").innerHTML = `<div>
@@ -646,15 +650,15 @@ export function renderDcfCard() {
         ? ` · <span class="tile-tag" title="No configs/public/assumptions/${esc(state.company.ticker)}/dcf.json: growth from the company's history, rates from the data. Add a dcf.json to set your own.">Default Assumptions</span>` : ""}</span></div>
     <div class="tiles">
       ${tile("Value per Share", price(b.value_per_share), `Simulated Bear ${price(r.value_per_share.p10)} – Bull ${price(r.value_per_share.p90)}`)}
-      ${d.implied_growth != null ? tile("Implied Near-Term Growth", pct(d.implied_growth), `At price ${price(d.market_price)}`) : tile("Share Price", price(d.market_price), d.price_implied_growth != null
+      ${d.implied_growth != null ? tile("Implied Near-Term Growth", pct(d.implied_growth), `At price ${price(d.market_price)}`) : tile("Share Price", quote(d.market_price), d.price_implied_growth != null
         ? `Implies ${pct(d.price_implied_growth)} year-1 growth, fading to ${pct(d.drivers.revenue.g_terminal)} (this case: ${pct(d.drivers.revenue.g0)})`
         : state.detail.market?.price === d.market_price ? marketLine(state.detail.market).replace(/<[^>]+>/g, "") : "From the DCF assumptions")}
       ${tile("WACC", pct(rt.wacc), `Terminal year ${pct(rt.wacc_terminal)}`)}
       ${tile("Terminal Value Share", pct(d.terminal_value_share), `Terminal EV/EBITDA ${mult(t.ev_to_ebitda)}`)}
     </div>
     <div class="grid-2">
-      <div><h3>EV to Equity Bridge (${unitShort()})</h3><div class="table-wrap"><table><tbody>${bridgeRows(b)}</tbody></table></div></div>
-      <div><h3>Discount Rates</h3><div class="table-wrap"><table><tbody>
+      <div><h3>EV to Equity Bridge (${unitShort()})</h3><div class="table-wrap"><table class="kv-table"><tbody>${bridgeRows(b)}</tbody></table></div></div>
+      <div><h3>Discount Rates</h3><div class="table-wrap"><table class="kv-table"><tbody>
         <tr class="group"><td colspan="2">Cost of Equity</td></tr>
         ${finRow("Beta: Observed → Unlevered → Relevered", [cellOf(`${num(rt.beta_levered_observed)} → ${num(rt.beta_unlevered)} → ${num(rt.beta_relevered)}`)], { indent: 1 })}
         ${finRow("Target Debt / Equity", [cellOf(num(rt.target_debt_to_equity))], { indent: 1 })}
